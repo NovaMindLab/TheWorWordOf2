@@ -86,7 +86,7 @@ jobs:
       - name: 校验 exe 签名
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist -Filter '*.exe' -File | Where-Object { $_.Name -like '*便携版*' } | Select-Object -First 1
+          $exe = Get-ChildItem dist -Filter '*.exe' -File | Where-Object { $_.Name -like '*-portable.exe' } | Select-Object -First 1
           if (-not $exe) { throw '未找到便携版 exe 构建产物' }
           $sig = Get-AuthenticodeSignature -FilePath $exe.FullName
           if ($sig.SignerCertificate) {

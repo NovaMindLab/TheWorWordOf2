@@ -60,7 +60,7 @@
       }
     },
     "portable": {
-      "artifactName": "${productName}-${version}-便携版.${ext}"
+      "artifactName": "WanYuZhengFeng-${version}-portable.${ext}"
     },
     "appx": {
       "applicationId": "WanYuZhengFeng",
@@ -73,7 +73,7 @@
         "zh-CN",
         "en-US"
       ],
-      "artifactName": "${productName}-${version}-商店版.${ext}"
+      "artifactName": "WanYuZhengFeng-${version}-store.${ext}"
     }
   }
 }

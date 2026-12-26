@@ -70,7 +70,11 @@ $repo = $Matches[2]
 
 $token = $null
 try {
+  # git credential 可能向 stderr 输出提示，临时放宽错误策略避免被误判为失败
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   $credOut = "protocol=https`nhost=github.com`n`n" | & git credential fill 2>$null
+  $ErrorActionPreference = $prevEap
   foreach ($line in $credOut) {
     if ($line -match '^password=(.+)$') { $token = $Matches[1].Trim(); break }
   }
