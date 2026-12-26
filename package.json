@@ -1,0 +1,79 @@
+{
+  "name": "wyzf",
+  "version": "1.0.0",
+  "description": "万域争锋 · 全球战略指挥",
+  "author": "NovaMindLab",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64 --publish never",
+    "build:exe": "electron-builder --win portable --x64 --publish never",
+    "build:store": "electron-builder --win appx --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.novamindlab.wyzf",
+    "productName": "万域争锋",
+    "copyright": "Copyright © 2026 NovaMindLab",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "index.html",
+      "styles.css",
+      "game.js",
+      "lobby.js",
+      "account.js",
+      "core-bridge.js",
+      "data.js",
+      "qrcode.js",
+      "vault-scan.html",
+      "vault-relay.js",
+      "editor.html",
+      "editor-server.js",
+      "game.ico",
+      "启动万域争锋.bat",
+      "卸载万域争锋.bat"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "game.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "timeStampServer": "http://timestamp.digicert.com"
+      }
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-便携版.${ext}"
+    },
+    "appx": {
+      "applicationId": "WanYuZhengFeng",
+      "identityName": "NovaMindLab.WanYuZhengFeng",
+      "publisher": "CN=NovaMindLab",
+      "publisherDisplayName": "NovaMindLab",
+      "displayName": "万域争锋",
+      "backgroundColor": "#0b1110",
+      "languages": [
+        "zh-CN",
+        "en-US"
+      ],
+      "artifactName": "${productName}-${version}-商店版.${ext}"
+    }
+  }
+}

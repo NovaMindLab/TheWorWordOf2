@@ -1,0 +1,150 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 1.0.1，留空则使用 package.json 中的版本）'
+        required: false
+        default: ''
+      publisher:
+        description: 'MSIX Publisher（须与 Microsoft Partner Center 应用标识中的发布者一致，如 CN=xxxx）'
+        required: false
+        default: ''
+      identity_name:
+        description: 'MSIX Identity Name（Partner Center 应用标识名，如 12345NovaMindLab.WanYuZhengFeng）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      SIGN_PFX_B64: ${{ secrets.WYZF_SIGN_PFX }}
+      SIGN_PFX_PASSWORD: ${{ secrets.WYZF_SIGN_PFX_PASSWORD }}
+      MSIX_PUBLISHER: ${{ inputs.publisher || vars.MSIX_PUBLISHER || 'CN=NovaMindLab' }}
+      MSIX_IDENTITY_NAME: ${{ inputs.identity_name || vars.MSIX_IDENTITY_NAME || 'NovaMindLab.WanYuZhengFeng' }}
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 语法检查与版本号处理
+        shell: pwsh
+        run: |
+          node --check electron/main.js
+          node --check vault-relay.js
+          node --check game.js
+          node --check lobby.js
+          node --check account.js
+          node --check data.js
+          node --check core-bridge.js
+
+          $version = '${{ inputs.version }}'
+          if (-not $version -and '${{ github.ref_type }}' -eq 'tag') { $version = '${{ github.ref_name }}' }
+          $version = $version.TrimStart('v')
+          if (-not $version) { $version = (node -p "require('./package.json').version") }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "版本号格式错误: $version" }
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')" $version
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "构建版本: $version"
+
+      - name: 构建并签名便携版 exe
+        shell: pwsh
+        run: |
+          if ($env:SIGN_PFX_B64) {
+            $env:CSC_LINK = $env:SIGN_PFX_B64
+            $env:CSC_KEY_PASSWORD = $env:SIGN_PFX_PASSWORD
+            Write-Host '已加载签名证书，exe 将进行 Authenticode 签名'
+          } else {
+            Write-Host '::warning title=未配置签名证书::仓库 Secrets 中缺少 WYZF_SIGN_PFX，exe 将不签名'
+          }
+          npx electron-builder --win portable --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 校验 exe 签名
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter '*.exe' -File | Where-Object { $_.Name -like '*便携版*' } | Select-Object -First 1
+          if (-not $exe) { throw '未找到便携版 exe 构建产物' }
+          $sig = Get-AuthenticodeSignature -FilePath $exe.FullName
+          if ($sig.SignerCertificate) {
+            Write-Host "已检测到数字签名"
+            Write-Host "  签名者: $($sig.SignerCertificate.Subject)"
+            Write-Host "  指纹:   $($sig.SignerCertificate.Thumbprint)"
+            Write-Host "  时间戳: $($sig.TimeStamperCertificate.Subject)"
+          } elseif ($env:SIGN_PFX_B64) {
+            throw "exe 未签名: $($exe.Name)"
+          } else {
+            Write-Host '::warning title=未签名::exe 未配置签名证书'
+          }
+
+      - name: 构建商店版 MSIX（由 Microsoft Store 签名）
+        shell: pwsh
+        run: |
+          Remove-Item Env:CSC_LINK, Env:CSC_KEY_PASSWORD, Env:WIN_CSC_LINK, Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
+          Write-Host "MSIX Publisher: $env:MSIX_PUBLISHER"
+          Write-Host "MSIX Identity:  $env:MSIX_IDENTITY_NAME"
+          npx electron-builder --win appx --x64 --publish never "-c.appx.publisher=$env:MSIX_PUBLISHER" "-c.appx.identityName=$env:MSIX_IDENTITY_NAME"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 生成 SHA256 校验文件
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe', '.appx' } | Sort-Object Name
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          $lines | Set-Content -Path 'dist/SHA256SUMS.txt' -Encoding utf8
+          Get-Content 'dist/SHA256SUMS.txt' | ForEach-Object { Write-Host $_ }
+
+      - name: 生成 GitHub 构建来源证明（attestation）
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.appx
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: wyzf-v${{ env.VERSION }}
+          path: |
+            dist/*.exe
+            dist/*.appx
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: 发布 GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 万域争锋 ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/*.exe
+            dist/*.appx
+            dist/SHA256SUMS.txt
