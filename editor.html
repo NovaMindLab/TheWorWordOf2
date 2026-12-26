@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>战争硝烟 · 模块编辑器</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0b1110; color: #dde2d7; font-family: "Microsoft YaHei", "Noto Sans SC", sans-serif; overflow: hidden; }
+    button { font: inherit; cursor: pointer; }
+    .app { display: flex; flex-direction: column; height: 100%; }
+    header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #101a17; border-bottom: 1px solid rgba(190, 202, 172, .2); }
+    header h1 { font-size: 15px; margin: 0; letter-spacing: 2px; color: #e2c37f; white-space: nowrap; }
+    header small { color: #7f8c80; font-size: 10px; }
+    .tabs { display: flex; gap: 4px; margin-left: 10px; }
+    .tabs button { background: transparent; border: 1px solid transparent; color: #95a093; padding: 5px 12px; font-size: 11px; }
+    .tabs button.active { border-color: #c7a968; color: #e2c37f; background: rgba(199, 169, 104, .1); }
+    .spacer { flex: 1; }
+    .btn { border: 1px solid rgba(190, 202, 172, .28); background: rgba(255, 255, 255, .03); color: #c5cdc0; padding: 6px 12px; font-size: 11px; }
+    .btn:hover { border-color: #c7a968; color: #e2c37f; }
+    .btn.primary { background: #c7a968; color: #162016; border-color: #c7a968; font-weight: 700; }
+    .btn.danger { border-color: rgba(198, 108, 94, .5); color: #dc9488; }
+    .main { flex: 1; display: flex; min-height: 0; }
+    aside { width: 300px; flex: 0 0 300px; border-right: 1px solid rgba(190, 202, 172, .15); display: flex; flex-direction: column; min-height: 0; background: #0e1614; }
+    aside .aside-head { padding: 10px 12px; border-bottom: 1px solid rgba(190, 202, 172, .12); font-size: 11px; color: #8f9c8f; display: flex; justify-content: space-between; align-items: center; }
+    aside input { width: calc(100% - 20px); margin: 8px 10px; background: #0a100e; border: 1px solid rgba(190, 202, 172, .18); color: #dde2d7; padding: 6px 8px; font-size: 11px; outline: 0; }
+    .sections { flex: 1; overflow-y: auto; padding: 0 6px 10px; }
+    .section-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-bottom-color: rgba(190, 202, 172, .07); color: #aab4a7; padding: 6px 8px; font-size: 10.5px; }
+    .section-item:hover { background: rgba(255, 255, 255, .035); }
+    .section-item.active { border-color: rgba(199, 169, 104, .45); background: rgba(199, 169, 104, .1); color: #e2c37f; }
+    .section-item .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .section-item .lines { color: #627064; flex: 0 0 auto; font-size: 9px; }
+    .editor { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .editor-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(190, 202, 172, .12); flex-wrap: wrap; }
+    .editor-bar .hint { color: #7b887c; font-size: 10px; margin-right: auto; }
+    #code { flex: 1; width: 100%; resize: none; border: 0; outline: 0; background: #0a100e; color: #d7e0d0; padding: 12px 14px; font: 12px/1.65 Consolas, "Cascadia Mono", monospace; white-space: pre; overflow: auto; tab-size: 2; }
+    .add-bar { border-top: 1px solid rgba(190, 202, 172, .18); background: #101a17; padding: 8px 12px; display: flex; gap: 8px; align-items: flex-start; }
+    .add-bar textarea { flex: 1; height: 62px; background: #0a100e; color: #d7e0d0; border: 1px solid rgba(190, 202, 172, .18); padding: 7px 9px; font: 11px/1.5 Consolas, monospace; resize: none; outline: 0; }
+    .add-bar .col { display: flex; flex-direction: column; gap: 5px; }
+    .status { padding: 6px 14px; font-size: 10px; color: #8f9c8f; border-top: 1px solid rgba(190, 202, 172, .12); display: flex; justify-content: space-between; gap: 12px; }
+    .status .ok { color: #b8c99f; }
+    .status .err { color: #dc9488; }
+    .backup-list { padding: 6px 10px; border-top: 1px solid rgba(190, 202, 172, .12); max-height: 120px; overflow-y: auto; font-size: 10px; }
+    .backup-list button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #9aa69a; padding: 4px 6px; font-size: 10px; }
+    .backup-list button:hover { color: #e2c37f; background: rgba(255, 255, 255, .04); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>战争硝烟 · 模块编辑器</h1>
+      <small>直接增删某段代码，保存前自动备份</small>
+      <div class="tabs" id="fileTabs"></div>
+      <div class="spacer"></div>
+      <button class="btn" id="reloadBtn">重新读取</button>
+      <button class="btn primary" id="saveBtn">保存文件 (Ctrl+S)</button>
+    </header>
+    <div class="main">
+      <aside>
+        <div class="aside-head"><span>代码段列表</span><span id="sectionCount"></span></div>
+        <input id="sectionSearch" placeholder="搜索函数、常量或注释…">
+        <div class="sections" id="sectionList"></div>
+        <div class="backup-list" id="backupList"></div>
+      </aside>
+      <div class="editor">
+        <div class="editor-bar">
+          <span class="hint" id="selectionHint">选择左侧代码段进行修改或删除</span>
+          <button class="btn" id="applyBtn">应用本段修改</button>
+          <button class="btn danger" id="deleteBtn">删除本段</button>
+        </div>
+        <textarea id="code" spellcheck="false" placeholder="在左侧选择一个代码段，或直接在此查看/编辑整份文件"></textarea>
+        <div class="add-bar">
+          <textarea id="newCode" spellcheck="false" placeholder="在这里写要新增的代码段（game.js/data.js 会自动缩进并插入到末尾闭合之前）"></textarea>
+          <div class="col">
+            <button class="btn" id="addBtn">新增代码段</button>
+            <button class="btn" id="openGameBtn">打开游戏查看</button>
+          </div>
+        </div>
+        <div class="status"><span id="statusText">就绪</span><span id="dirtyText"></span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const state = { file: 'game.js', content: '', sections: [], active: -1, dirty: false };
+    const $ = (id) => document.getElementById(id);
+    const files = ['game.js', 'data.js', 'styles.css', 'index.html'];
+
+    function setStatus(text, type) {
+      $('statusText').textContent = text;
+      $('statusText').className = type || '';
+    }
+    function markDirty() {
+      state.dirty = true;
+      $('dirtyText').textContent = '● 有未保存修改';
+    }
+    function parseSections(text) {
+      if (state.file === 'index.html' || state.file === 'styles.css') {
+        return [{ title: '全文', start: 0, end: text.length, line: 1 }];
+      }
+      const lines = text.split('\n');
+      const starts = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^ {2}(?:\/\/[^\n]*$|function [A-Za-z_$][\w$]*\s*\(|const [A-Za-z_$][\w$]*\s*=|let [A-Za-z_$][\w$]*\s*=)/.test(line)) {
+          if (/^ {2}\/\/ GAME_/.test(line)) continue;
+          starts.push(i);
+        }
+      }
+      const offsets = [];
+      let pos = 0;
+      for (const line of lines) { offsets.push(pos); pos += line.length + 1; }
+      const sections = [];
+      for (let s = 0; s < starts.length; s++) {
+        const startLine = starts[s];
+        const endLine = s + 1 < starts.length ? starts[s + 1] : lines.length;
+        const start = offsets[startLine];
+        const end = endLine < lines.length ? offsets[endLine] : text.length;
+        const title = lines[startLine].trim().replace(/\s+/g, ' ').slice(0, 58);
+        sections.push({ title, start, end, line: startLine + 1 });
+      }
+      return sections;
+    }
+    function renderTabs() {
+      $('fileTabs').innerHTML = files.map((f) => `<button class="${f === state.file ? 'active' : ''}" data-file="${f}">${f}</button>`).join('');
+      document.querySelectorAll('#fileTabs button').forEach((b) => b.addEventListener('click', () => loadFile(b.dataset.file)));
+    }
+    function renderSections() {
+      const query = $('sectionSearch').value.trim().toLowerCase();
+      const list = state.sections.map((s, i) => ({ s, i })).filter(({ s }) => !query || s.title.toLowerCase().includes(query));
+      $('sectionCount').textContent = `${state.sections.length} 段`;
+      $('sectionList').innerHTML = list.map(({ s, i }) => `<button class="section-item ${i === state.active ? 'active' : ''}" data-index="${i}"><span class="title">${escapeHtml(s.title)}</span><span class="lines">L${s.line}</span></button>`).join('') || '<div style="padding:12px;color:#748076;font-size:10px">没有匹配的代码段</div>';
+      document.querySelectorAll('.section-item').forEach((b) => b.addEventListener('click', () => selectSection(Number(b.dataset.index))));
+    }
+    function escapeHtml(v) { return String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    function selectSection(index) {
+      state.active = index;
+      const s = state.sections[index];
+      if (s) {
+        $('code').value = state.content.slice(s.start, s.end);
+        $('selectionHint').textContent = `当前代码段：第 ${s.line} 行 · ${s.title}`;
+      } else {
+        $('code').value = state.content;
+        $('selectionHint').textContent = '整份文件编辑模式';
+      }
+      renderSections();
+    }
+    async function loadFile(file) {
+      if (state.dirty && !confirm('当前文件有未保存修改，确定放弃并切换？')) return;
+      state.file = file;
+      const res = await fetch('/api/read?file=' + encodeURIComponent(file));
+      const data = await res.json();
+      if (data.error) { setStatus(data.error, 'err'); return; }
+      state.content = data.content;
+      state.sections = parseSections(state.content);
+      state.active = -1;
+      state.dirty = false;
+      $('dirtyText').textContent = '';
+      renderTabs();
+      renderSections();
+      $('code').value = state.content;
+      $('selectionHint').textContent = `整份文件模式 · ${state.sections.length} 个代码段`;
+      setStatus(`已读取 ${file}（${state.content.length} 字符）`, 'ok');
+      loadBackups();
+    }
+    function reparse() {
+      state.sections = parseSections(state.content);
+      state.active = -1;
+      renderSections();
+      $('code').value = state.content;
+      $('selectionHint').textContent = `整份文件模式 · ${state.sections.length} 个代码段`;
+    }
+    function applySection() {
+      const s = state.sections[state.active];
+      if (!s) { state.content = $('code').value; markDirty(); setStatus('已更新整份文件内容（尚未保存）'); return; }
+      const updated = $('code').value;
+      state.content = state.content.slice(0, s.start) + updated + state.content.slice(s.end);
+      markDirty();
+      reparse();
+      setStatus('已应用本段修改（尚未保存）', 'ok');
+    }
+    function deleteSection() {
+      const s = state.sections[state.active];
+      if (!s) { setStatus('请先在左侧选择一个代码段', 'err'); return; }
+      if (!confirm(`确定删除代码段「${s.title}」吗？删除后需点击保存才会写入文件。`)) return;
+      state.content = state.content.slice(0, s.start) + state.content.slice(s.end);
+      markDirty();
+      reparse();
+      setStatus(`已删除代码段「${s.title}」（尚未保存）`, 'ok');
+    }
+    function addSection() {
+      const code = $('newCode').value;
+      if (!code.trim()) { setStatus('请先在下方输入要新增的代码段', 'err'); return; }
+      const stamp = new Date().toLocaleString('zh-CN');
+      if (state.file === 'game.js' || state.file === 'data.js') {
+        const indented = code.split('\n').map((l) => (l.trim() ? '  ' + l.replace(/^\s{0,2}/, '') : l)).join('\n');
+        const block = `\n  // 自定义模块 · ${stamp}\n${indented}\n`;
+        const idx = state.content.lastIndexOf('})();');
+        if (idx >= 0) state.content = state.content.slice(0, idx) + block + state.content.slice(idx);
+        else state.content += block;
+      } else {
+        state.content += `\n/* 自定义模块 · ${stamp} */\n${code}\n`;
+      }
+      $('newCode').value = '';
+      markDirty();
+      reparse();
+      setStatus('已新增代码段（尚未保存）', 'ok');
+    }
+    async function saveFile() {
+      if (state.active >= 0 && $('code').value !== state.content.slice(state.sections[state.active].start, state.sections[state.active].end)) {
+        const s = state.sections[state.active];
+        state.content = state.content.slice(0, s.start) + $('code').value + state.content.slice(s.end);
+      }
+      const res = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: state.file, content: state.content }) });
+      const data = await res.json();
+      if (data.error) { setStatus(data.error, 'err'); return; }
+      state.dirty = false;
+      $('dirtyText').textContent = '';
+      setStatus(`已保存 ${state.file}，旧版本备份：${data.backup}`, 'ok');
+      loadBackups();
+    }
+    async function loadBackups() {
+      const res = await fetch('/api/backups?file=' + encodeURIComponent(state.file));
+      const data = await res.json();
+      const list = data.backups || [];
+      $('backupList').innerHTML = list.length ? '<div style="color:#6f7c70;padding:2px 6px 4px">历史备份（点击恢复）</div>' + list.slice(0, 8).map((b) => `<button data-backup="${b.name}">${new Date(b.time).toLocaleString('zh-CN')} · ${b.name.slice(-18)}</button>`).join('') : '<div style="color:#5f6c61;padding:4px 6px">暂无备份</div>';
+      document.querySelectorAll('[data-backup]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('确定用这个备份覆盖当前文件吗？')) return;
+        const r = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: state.file, backup: b.dataset.backup }) });
+        const d = await r.json();
+        if (d.error) { setStatus(d.error, 'err'); return; }
+        state.dirty = false;
+        await loadFile(state.file);
+        setStatus('已从备份恢复', 'ok');
+      }));
+    }
+    $('saveBtn').addEventListener('click', saveFile);
+    $('applyBtn').addEventListener('click', applySection);
+    $('deleteBtn').addEventListener('click', deleteSection);
+    $('addBtn').addEventListener('click', addSection);
+    $('reloadBtn').addEventListener('click', () => loadFile(state.file));
+    $('openGameBtn').addEventListener('click', () => window.open('http://127.0.0.1:8091/index.html', '_blank'));
+    $('sectionSearch').addEventListener('input', renderSections);
+    window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); } });
+    window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+    loadFile(state.file);
+  </script>
+</body>
+</html>

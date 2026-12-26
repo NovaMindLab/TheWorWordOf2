@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1110">
+  <title>万域争锋 · 全球战略指挥</title>
+  <link rel="icon" href="game.ico">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%230d1713' stroke='%23c7a968' stroke-width='3' d='M32 3 56 12 52 45 32 61 12 45 8 12Z'/%3E%3Cpath fill='%23c7a968' d='m32 13 4.8 12.1 13.2.6-10.2 8.1 3.3 12.7L32 39.3l-11.1 7.2 3.3-12.7L14 25.7l13.2-.6Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+
+  <!-- ============ 登录验证：账号 + 自设密码 + 短信/邮箱验证码 ============ -->
+  <section id="loginScreen" class="screen login-screen">
+    <div class="auth-shell">
+      <div class="auth-brand">
+        <div class="auth-logo">W</div>
+        <h1>万域争锋</h1>
+        <p class="auth-slogan">每一寸疆土，皆由你亲手改写</p>
+        <ul class="auth-points">
+          <li><i>✓</i> 三重校验：自定义账号 + 自设密码 + 手机验证码</li>
+          <li><i>✓</i> 记住这台设备 30 天，下次免验证码登录</li>
+          <li><i>✓</i> 同一账号同一时间仅一台设备在线</li>
+          <li><i>✓</i> 15 分钟无操作自动登出 · 密码错 5 次锁号</li>
+          <li><i>✓</i> 首次登录强制改密 · 每 90 天提醒更换</li>
+          <li><i>✓</i> 管理员实名防线：任意电脑登录管理员账号都要核验真实信息</li>
+          <li><i>✓</i> 资金到账校验 · 安全风控 · 全程加密保护</li>
+        </ul>
+        <div class="auth-foot">本地模拟环境：手机验证码在页面直接显示，支付与短信均为可替换的 mock 接口</div>
+      </div>
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button id="authTabLogin" class="active" type="button">登录</button>
+          <button id="authTabReg" type="button">注册</button>
+        </div>
+
+        <form id="loginForm" class="auth-form">
+          <label class="auth-field"><span>自定义账号</span><input id="loginAccount" autocomplete="username" placeholder="4-24 位字母、数字或下划线" maxlength="24"></label>
+          <label class="auth-field"><span>密码</span><input id="loginPwd" type="password" autocomplete="current-password" placeholder="8 位以上，含字母和数字" maxlength="32"></label>
+          <label class="auth-field"><span>手机号</span><input id="loginPhone" inputmode="numeric" placeholder="已绑定的 11 位手机号" maxlength="11"></label>
+          <div class="auth-field auth-code"><span>手机验证码</span><input id="loginCode" inputmode="numeric" placeholder="6 位验证码" maxlength="6"><button type="button" id="loginSendCode" class="auth-send">获取验证码</button></div>
+          <div id="loginCodeHint" class="auth-hint hidden"></div>
+          <label class="auth-remember"><input type="checkbox" id="loginRemember"><i></i> 记住这台设备 30 天（免验证码）</label>
+          <div id="loginError" class="auth-error hidden"></div>
+          <button type="submit" class="auth-submit">登 录</button>
+          <p class="auth-note">还没有自定义账号？点上方“注册”创建新账号（需手机号验证码）</p>
+        </form>
+
+        <form id="regForm" class="auth-form hidden">
+          <label class="auth-field"><span>自定义账号</span><input id="regAccount" placeholder="4-24 位字母、数字或下划线（不是手机号）" maxlength="24"></label>
+          <label class="auth-field"><span>手机号</span><input id="regPhone" inputmode="numeric" placeholder="接收验证码的 11 位手机号" maxlength="11"></label>
+          <div class="auth-field auth-code"><span>手机验证码</span><input id="regCode" inputmode="numeric" placeholder="6 位验证码" maxlength="6"><button type="button" id="regSendCode" class="auth-send">获取验证码</button></div>
+          <div id="regCodeHint" class="auth-hint hidden"></div>
+          <div id="regError" class="auth-error hidden"></div>
+          <button type="submit" class="auth-submit">注 册</button>
+          <p class="auth-note">注册即完成首次登录验证，下一步设置自定义密码并选择头像</p>
+        </form>
+
+        <form id="pwdForm" class="auth-form hidden">
+          <div class="auth-force"><strong>首次登录 · 强制设置密码</strong><p>为保障账号安全，首次登录必须修改密码后才能进入大厅</p></div>
+          <label class="auth-field"><span>新密码</span><input id="newPwd" type="password" placeholder="8 位以上，必须含字母和数字" maxlength="32"></label>
+          <label class="auth-field"><span>确认新密码</span><input id="newPwd2" type="password" placeholder="再次输入新密码" maxlength="32"></label>
+          <ul class="pwd-rules"><li id="ruleLen">长度至少 8 位</li><li id="ruleMix">同时包含字母和数字</li><li id="ruleDef">不能使用默认/弱密码</li></ul>
+          <div id="pwdError" class="auth-error hidden"></div>
+          <button type="submit" class="auth-submit">设置密码，选择头像</button>
+        </form>
+
+        <form id="avatarForm" class="auth-form hidden">
+          <div class="auth-force"><strong>选择你的头像</strong><p>进入大厅后可随时在“我的”中更换；头像框可在商城解锁后装备</p></div>
+          <div class="avatar-grid" id="authAvatarGrid"></div>
+          <div id="authFrameRow" class="auth-frames"></div>
+          <button type="submit" class="auth-submit">进入大厅</button>
+        </form>
+
+        <!-- 管理员实名防线：管理员账号登录后强制核验真实信息，与首份档案不符立即退出 -->
+        <form id="realForm" class="auth-form hidden">
+          <div class="auth-force"><strong id="realTitle">管理员实名防线</strong><p id="realDesc">该账号为管理员：请填写真实信息建立防线档案（以第一份填写为准）；信息不符将立即退出登录</p></div>
+          <label class="auth-field"><span>真实姓名</span><input id="realName" placeholder="请填写真实姓名" maxlength="16" autocomplete="off"></label>
+          <label class="auth-field"><span>手机号码</span><input id="realPhone" inputmode="numeric" placeholder="11 位真实手机号" maxlength="11" autocomplete="off"></label>
+          <label class="auth-field"><span>生日</span><input id="realBirth" type="date" placeholder="yyyy-MM-dd"></label>
+          <label class="auth-field"><span>防线暗号</span><input id="realCode" type="password" inputmode="numeric" placeholder="6 位暗号" maxlength="12" autocomplete="off"></label>
+          <div id="realError" class="auth-error hidden"></div>
+          <button type="submit" class="auth-submit" id="realSubmit">核验并进入</button>
+          <button type="button" id="realSkip" class="auth-submit alt">跳过，以普通玩家进入</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 登录后的游戏介绍加载页（首次较长，之后加快） ============ -->
+  <section id="bootScreen" class="screen boot-screen hidden">
+    <div class="boot-box">
+      <div class="boot-logo">W</div>
+      <h2>万域争锋</h2>
+      <div class="boot-slide" id="bootSlide">正在准备战区数据…</div>
+      <div class="boot-bar"><i id="bootFill" style="width:0%"></i></div>
+      <div class="boot-step" id="bootStep">初始化…</div>
+      <div class="boot-tips">
+        <span>◈ 206 国实时战争沙盘</span><span>◈ 最高 100 人大战</span><span>◈ 匹配 / 房间 / 人机练习</span>
+        <span>◈ 商城外观不卖数值</span><span>◈ 世界频道与举报申诉</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 大厅 ============ -->
+  <section id="lobbyScreen" class="screen lobby-screen hidden">
+    <header class="lobby-top">
+      <button id="lgFundsBtn" class="lg-funds hidden" type="button" title="管理员资金库">
+        <b>¥</b><span>资金库</span><em id="lgFundsBal">0.00</em>
+      </button>
+      <button id="lobbyAvatarBtn" class="lg-avatar" type="button" title="进入我的">
+        <span id="lgAvatarEmoji">🎖️</span><b id="lgAvatarFrame"></b><em id="lgLevel">Lv.1</em>
+      </button>
+      <div class="lg-player"><strong id="lgNickname">指挥官</strong><small id="lgTitle">尚未佩戴称号</small></div>
+      <div class="lg-res">
+        <div class="lg-chip"><i class="ic-oil">◆</i><p><small>石油</small><strong id="lgOil">0</strong></p></div>
+        <div class="lg-chip"><i class="ic-gold">●</i><p><small>金币</small><strong id="lgGold">0</strong></p></div>
+        <div class="lg-chip"><i class="ic-dia">♦</i><p><small>钻石</small><strong id="lgDiamond">0</strong></p></div>
+        <div class="lg-chip lg-time" id="lgTimeChip"><i>◔</i><p><small id="lgTimeLabel">今日剩余时长</small><strong id="lgTime">--:--</strong></p></div>
+      </div>
+    </header>
+
+    <main class="lobby-body">
+      <div class="lg-hero">
+        <div class="lg-hero-text"><small>WORLD AT WAR · 206 NATIONS</small><h2>万域争锋</h2><p>选择对战方式，指挥你的军团</p></div>
+        <button id="btnStartBattle" class="lg-start" type="button"><small>DEPLOY FORCES</small><strong>开始战斗</strong><b>→</b></button>
+        <div class="lg-modes">
+          <button id="btnMatch" type="button"><span>⚔</span><strong>匹配对战</strong><small>15 秒内必进战斗</small></button>
+          <button id="btnRoom" type="button"><span>⌂</span><strong>创建房间</strong><small>1~100 人 · 房间号可分享</small></button>
+          <button id="btnPractice" type="button"><span>♜</span><strong>人机练习</strong><small>1~100 人机 · 三档难度</small></button>
+        </div>
+      </div>
+      <nav class="lg-rail">
+        <button id="railShop" type="button"><b>◫</b><small>商城</small></button>
+        <button id="railTasks" type="button"><b>☑</b><small>任务</small></button>
+        <button id="railCommunity" type="button"><b>✉</b><small>社区</small></button>
+        <button id="railSettings" type="button"><b>⚙</b><small>设置</small></button>
+        <button id="railSaves" type="button"><b>▣</b><small>存档</small></button>
+      </nav>
+    </main>
+
+    <footer class="lobby-foot">
+      <button id="btnDailyGift" class="lf-btn" type="button">🎁 今日登录奖励<b id="lgGiftState">可领取</b></button>
+      <span class="lf-note">进入游戏即开始扣秒（大厅 / 主界面 / 战斗全程计时） · 剩余不足 5 分钟变红提醒</span>
+    </footer>
+  </section>
+
+  <section id="menuScreen" class="screen menu-screen">
+    <header class="menu-header">
+      <div class="brand-mini"><span class="brand-chevron">W</span><span>全球战略指挥系统</span></div>
+      <div class="header-status"><i></i> 本地战区网络已就绪 <span class="version">V 1.0 正式版</span></div>
+      <nav class="room-nav" aria-label="房间与聊天">
+        <button id="backToLobbyBtn" class="text-btn">返回大厅</button>
+        <button id="createRoomBtn" class="text-btn">创建房间</button>
+        <button id="joinRoomBtn" class="text-btn">加入房间</button>
+        <button id="chatBtn" class="text-btn chat-button">聊天区 <span id="chatUnread" class="unread hidden">0</span></button>
+        <button id="saveGamesBtn" class="text-btn">游戏存档</button>
+      </nav>
+    </header>
+
+    <main class="menu-main">
+      <div class="title-block">
+        <div class="eyebrow"><span></span> WORLD AT WAR · 206 NATIONS <span></span></div>
+        <h1>万域争锋<span class="game-version">1.0</span></h1>
+        <p>每一寸疆土，皆由你亲手改写</p>
+      </div>
+
+      <div class="setup-grid">
+        <section class="setup-panel country-panel">
+          <div class="panel-heading">
+            <div><span class="step">01</span><h2>选择国家</h2></div>
+            <span id="countryCount" class="count-badge">206 个国家</span>
+          </div>
+          <label class="search-box">
+            <span>⌕</span><input id="countrySearch" type="search" placeholder="搜索国家或地区" autocomplete="off">
+          </label>
+          <div id="regionFilters" class="region-filters">
+            <button class="active" data-region="全部">全部</button>
+            <button data-region="亚洲">亚洲</button>
+            <button data-region="欧洲">欧洲</button>
+            <button data-region="非洲">非洲</button>
+            <button data-region="美洲">美洲</button>
+            <button data-region="大洋洲">大洋洲</button>
+          </div>
+          <div id="countryList" class="country-list" role="listbox" aria-label="国家列表"></div>
+          <div class="panel-footnote"><span class="tiny-dot"></span> 点击国旗选择你的祖国</div>
+        </section>
+
+        <section class="setup-panel battle-panel">
+          <div class="panel-heading"><div><span class="step">02</span><h2>战役设置</h2></div></div>
+          <div id="selectedNation" class="selected-nation"></div>
+          <div class="setting-section">
+            <div class="setting-label"><span>人机数量</span><strong id="botCountValue">5</strong></div>
+            <div class="stepper">
+              <button id="botMinus" aria-label="减少人机">−</button>
+              <input id="botCount" type="range" min="1" max="100" value="5" aria-label="人机数量">
+              <button id="botPlus" aria-label="增加人机">＋</button>
+            </div>
+            <div class="range-labels"><span>1</span><span>100</span></div>
+          </div>
+          <div class="setting-section">
+            <div class="setting-label"><span>人机难度</span></div>
+            <div id="difficultyPicker" class="segmented">
+              <button data-value="recruit">新兵</button>
+              <button class="active" data-value="regular">老兵</button>
+              <button data-value="veteran">精英</button>
+              <button data-value="marshal">元帅</button>
+            </div>
+          </div>
+          <div class="setting-section">
+            <div class="setting-label"><span>对局规模</span><small id="sizeDescription">小队局 · 一天 = 现实 10 分钟</small></div>
+            <div id="sizePicker" class="segmented">
+              <button class="active" data-value="small">小队局</button>
+              <button data-value="large">大队局</button>
+            </div>
+          </div>
+          <div class="setting-section modes-section">
+            <div class="setting-label"><span>战争模式</span><small id="modeDescription">标准资源与均衡发展</small></div>
+            <div id="modeList" class="mode-list"></div>
+          </div>
+          <div class="commander-record">
+            <div class="record-emblem">★</div>
+            <div><span>指挥官</span><strong>本地指挥官 · 等级 01</strong></div>
+            <div class="record-xp"><i></i></div>
+          </div>
+        </section>
+
+        <section class="setup-panel map-panel">
+          <div class="panel-heading"><div><span class="step">03</span><h2>选择地图</h2></div><span class="map-size">6400 × 4000</span></div>
+          <div id="mapList" class="map-list"></div>
+          <div class="map-brief">
+            <div class="map-brief-title"><span>战区情报</span><i>程序化生成</i></div>
+            <p id="mapDescription"></p>
+            <div class="terrain-legend"><span>◈ 类地球大陆</span><span>⌁ 线条国界</span><span>♜ 首都与城镇</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="menu-footer">
+      <div class="footer-tip"><kbd>提示</kbd><span>世界不会等待犹豫的指挥官。选择国家，建立首都，开始扩张。</span></div>
+      <div class="session-info"><span id="roomStatus">未加入房间</span><i></i><span>本地战役</span></div>
+      <button id="startGameBtn" class="start-button"><span><small>DEPLOY FORCES</small>开始游戏</span><b>→</b></button>
+      <div id="loadBar" class="load-bar hidden"><div class="load-track"><i id="loadFill"></i></div><span>正在绘制高清地形 6400 × 4000 · 草叶/沙丘/树冠逐像素渲染…</span></div>
+    </footer>
+  </section>
+
+  <section id="gameScreen" class="screen game-screen hidden">
+    <div id="mapViewport" class="map-viewport">
+      <canvas id="gameCanvas"></canvas>
+      <div id="mapTooltip" class="map-tooltip hidden"></div>
+      <div class="map-vignette"></div>
+    </div>
+
+    <header class="game-topbar">
+      <button id="commandMenuBtn" class="command-menu-btn" title="打开指挥菜单"><span>☰</span><div><small>COMMAND</small>指挥菜单</div></button>
+      <div id="commandDock" class="command-dock hidden">
+        <button data-panel="units"><span>♟</span>军队<small id="unitCatalogCount"></small></button>
+        <button data-panel="weapons"><span>⌖</span>武器<small id="weaponCatalogCount"></small></button>
+        <button data-panel="build"><span>♜</span>建设<small>军事设施</small></button>
+        <button data-panel="generals"><span>★</span>将领<small id="generalCatalogCount"></small></button>
+      </div>
+      <div class="nation-chip"><div id="gameFlag" class="flag"></div><div><small>指挥国家</small><strong id="gameNationName"></strong></div></div>
+      <div class="resource-bar">
+        <div><span class="resource-icon gold-icon">●</span><p><small>国库金币</small><strong id="goldValue">0</strong></p></div>
+        <div><span class="resource-icon oil-icon">◆</span><p><small>石油储备</small><strong id="oilValue">0</strong></p></div>
+        <div><span class="resource-icon army-icon">♟</span><p><small>总兵力</small><strong id="manpowerValue">0</strong></p></div>
+        <div><span class="resource-icon land-icon">⬡</span><p><small>控制区域</small><strong id="territoryValue">0</strong></p></div>
+        <div><span class="resource-icon">⚖</span><p><small>民心稳定</small><strong id="stabilityValue">80%</strong></p></div>
+      </div>
+      <div class="top-actions">
+        <button id="civilBtn" class="top-action" title="民用产业"><span>🏭</span>民用产业</button>
+        <button id="unBtn" class="top-action" title="国际联盟 · 联合国"><span>⚖</span>联盟</button>
+        <button id="intelBtn" class="top-action"><span>▤</span>情报<b id="intelBadge" class="hidden">0</b></button>
+        <button id="pauseBtn" class="top-action" title="暂停">Ⅱ</button>
+        <button id="exitGameBtn" class="top-action" title="返回主界面">×</button>
+      </div>
+    </header>
+
+    <aside id="catalogPanel" class="side-panel catalog-panel hidden">
+      <div class="panel-drag-handle" id="panelDragHandle" title="按住左键拖拽调整面板宽度"></div>
+      <div class="side-panel-head"><div><small id="panelEyebrow">MILITARY</small><h2 id="panelTitle">军队</h2></div><button class="close-panel" data-close="catalogPanel">×</button></div>
+      <div id="weaponDomainTabs" class="domain-tabs hidden"></div>
+      <div id="catalogFilters" class="catalog-filters"></div>
+      <div id="deployCountBar" class="deploy-count-bar hidden">
+        <span>部署数量</span>
+        <button data-count="1" class="active">×1</button>
+        <button data-count="50">×50</button>
+        <button data-count="100">×100</button>
+        <button data-count="1000">×1000</button>
+        <button data-count="10000">×10000</button>
+      </div>
+      <label class="panel-search"><span>⌕</span><input id="catalogSearch" type="search" placeholder="搜索名称、类型或属性"></label>
+      <div id="catalogList" class="catalog-list"></div>
+      <div id="catalogFooter" class="catalog-footer">选择项目后，在己方领土点击部署</div>
+    </aside>
+
+    <aside id="selectionPanel" class="side-panel selection-panel hidden">
+      <div class="side-panel-head"><div><small>FIELD COMMAND</small><h2>军队指挥</h2></div><button class="close-panel" data-close="selectionPanel">×</button></div>
+      <div id="selectionContent"></div>
+    </aside>
+
+    <aside id="diplomacyPanel" class="side-panel diplomacy-panel hidden">
+      <div class="side-panel-head"><div><small>DIPLOMACY</small><h2>国家外交</h2></div><button class="close-panel" data-close="diplomacyPanel">×</button></div>
+      <div id="diplomacyContent"></div>
+    </aside>
+
+    <aside id="intelPanel" class="side-panel intel-panel hidden">
+      <div class="side-panel-head"><div><small>INTELLIGENCE</small><h2>机密情报</h2></div><button class="close-panel" data-close="intelPanel">×</button></div>
+      <div class="intel-summary"><span>已安插间谍 <strong id="activeSpyCount">0</strong></span><span>威胁等级 <strong id="spyThreat">低</strong></span></div>
+      <div id="intelContent" class="intel-content"></div>
+    </aside>
+
+    <aside id="researchPanel" class="side-panel research-panel hidden">
+      <div class="side-panel-head"><div><small>RESEARCH &amp; DEVELOPMENT</small><h2>科研中心</h2></div><button class="close-panel" data-close="researchPanel">×</button></div>
+      <div class="custom-research">
+        <div class="research-head"><span class="unit-glyph">✎</span><div><strong>自定义研发立项</strong><small>自己输入要什么装备、吨位、性能信息与交付金额</small></div></div>
+        <div class="cr-grid">
+          <label>项目名称<input id="crName" maxlength="24" placeholder="例如：苍龙隐身战机"></label>
+          <label>类别<input id="crCategory" maxlength="24" placeholder="例如：第六代重型战斗机"></label>
+          <label>军种<select id="crDomain"><option value="air">空军</option><option value="army">陆军</option><option value="navy">海军</option><option value="missile">导弹</option></select></label>
+          <label>吨位<input id="crTonnage" maxlength="20" placeholder="例如：42 吨"></label>
+          <label class="wide">性能与其他信息<input id="crPerf" maxlength="80" placeholder="例如：高超音速巡航 · 隐身弹舱 · 航程 6000 公里"></label>
+          <label>交付金额（金币）<input id="crCost" type="number" min="100" step="50" value="1200"></label>
+          <label>工期（天）<input id="crDays" type="number" min="1" max="60" value="15"></label>
+        </div>
+        <div id="crMissileFields" class="cr-grid hidden">
+          <label>射程（公里）<input id="crRange" type="number" min="800" max="6000" value="2800"></label>
+          <label>爆炸伤害<input id="crDamage" type="number" min="100" max="3000" value="520"></label>
+          <label>殉爆范围（米）<input id="crChain" type="number" min="40" max="400" value="150"></label>
+        </div>
+        <button id="submitCustomResearch" class="action-btn primary" style="width:100%;margin-top:8px">提交立项并支付交付金额</button>
+        <p class="command-note">你填写什么就研发什么：提交后立即扣除交付金额，研发方按你填写的工期回函，完成后试飞/试射再量产列装。</p>
+      </div>
+      <div id="researchContent" class="research-content"></div>
+    </aside>
+
+    <aside id="factoryPanel" class="side-panel research-panel factory-panel hidden">
+      <div class="side-panel-head"><div><small>INDUSTRIAL COMPLEX</small><h2>工厂定制生产</h2></div><button class="close-panel" data-close="factoryPanel">×</button></div>
+      <div id="factoryContent" class="research-content"></div>
+    </aside>
+
+    <aside id="civilPanel" class="side-panel research-panel civil-panel hidden">
+      <div class="side-panel-head"><div><small>CIVILIAN INDUSTRY</small><h2>民用产业</h2></div><button class="close-panel" data-close="civilPanel">×</button></div>
+      <div id="civilContent" class="research-content"></div>
+    </aside>
+
+    <aside id="unPanel" class="side-panel research-panel un-panel hidden">
+      <div class="side-panel-head"><div><small>INTERNATIONAL LEAGUE</small><h2>国际联盟 · 联合国</h2></div><button class="close-panel" data-close="unPanel">×</button></div>
+      <div id="unContent" class="research-content"></div>
+    </aside>
+
+    <div id="capitalQuickActions" class="capital-actions hidden"></div>
+    <div id="forecastBasket" class="forecast-basket hidden">
+      <div class="fb-head"><strong>天气预报</strong><small id="fbStatus"></small></div>
+      <div id="fbContent"></div>
+    </div>
+    <div id="battleAlert" class="battle-alert hidden"></div>
+    <div id="placementHint" class="placement-hint hidden"><span></span><button id="cancelPlacement">取消 · Esc</button></div>
+
+    <div class="game-bottom-left">
+      <div class="controls-hint"><span><kbd>左键</kbd> 选择 / 框选</span><span><kbd>右键</kbd> 划线行军</span><span><kbd>F</kbd> 合并</span><span><kbd>WASD</kbd> 视野（在外按 S 回领土）</span><span><kbd>滚轮</kbd> 无限缩放</span><span><kbd>空格</kbd> 暂停</span></div>
+      <div class="minimap-wrap"><canvas id="minimap" width="456" height="284"></canvas><div class="minimap-label">全球战区概览</div></div>
+    </div>
+    <div class="zoom-controls"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="centerCapital" title="返回首都">⌂</button></div>
+    <div class="game-clock"><small id="gameDate">1939.09.01</small><strong id="gameTime">00:00</strong><span id="speedLabel">1×</span><button id="weatherBtn" class="weather-btn" title="天气预报">☀</button><button id="speedBtn">加速</button></div>
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+  </section>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modal" class="modal" role="dialog" aria-modal="true"><button id="modalClose" class="modal-close">×</button><div id="modalContent"></div></div>
+  </div>
+
+  <!-- 大厅浮层：我的 / 商城 / 支付 / 匹配 / 房间 / 结算等页面 -->
+  <div id="lobbyOverlay" class="lobby-overlay hidden"><div id="lobbyPanel" class="lobby-panel"></div></div>
+  <div id="lobbyToasts" class="lobby-toasts" aria-live="polite"></div>
+
+  <aside id="chatDrawer" class="chat-drawer hidden">
+    <div class="chat-head"><div><small>WAR ROOM</small><h2>战区聊天</h2></div><button id="closeChat">×</button></div>
+    <div class="chat-tabs"><button class="active" data-channel="world">世界频道</button><button data-channel="room">房间频道</button></div>
+    <div id="chatMessages" class="chat-messages"></div>
+    <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="160" placeholder="输入消息，按回车发送" autocomplete="off"><button type="submit">发送</button></form>
+    <div class="chat-note">本机多窗口实时互通 · 跨电脑联机需服务器</div>
+  </aside>
+
+  <script src="qrcode.js"></script>
+  <script src="data.js"></script>
+  <script src="game.js"></script>
+  <script src="core-bridge.js"></script>
+  <script src="account.js"></script>
+  <script src="lobby.js"></script>
+</body>
+</html>
