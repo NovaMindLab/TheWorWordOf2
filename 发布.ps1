@@ -62,23 +62,11 @@ if ($LASTEXITCODE -ne 0) { Fail '推送 main 失败' }
 & git push origin $tag
 if ($LASTEXITCODE -ne 0) { Fail "推送标签 $tag 失败" }
 
-# ---------- 4. 解析仓库信息与 GitHub 凭据 ----------
+# ---------- 4. 解析仓库信息 ----------
 $remote = (& git remote get-url origin).Trim() -replace '\.git$', ''
 if ($remote -notmatch 'github\.com[:/]([^/]+)/(.+)$') { Fail "无法解析 origin 仓库地址: $remote" }
 $owner = $Matches[1]
 $repo = $Matches[2]
-
-$token = $null
-try {
-  # git credential 可能向 stderr 输出提示，临时放宽错误策略避免被误判为失败
-  $prevEap = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  $credOut = "protocol=https`nhost=github.com`n`n" | & git credential fill 2>$null
-  $ErrorActionPreference = $prevEap
-  foreach ($line in $credOut) {
-    if ($line -match '^password=(.+)$') { $token = $Matches[1].Trim(); break }
-  }
-} catch { $token = $null }
 
 $repoUrl = "https://github.com/$owner/$repo"
 $actionsUrl = "$repoUrl/actions"
@@ -88,61 +76,35 @@ Info "构建进度: $actionsUrl"
 Info "发布页面: $releaseUrl"
 
 if ($NoWait) { exit 0 }
-if (-not $token) {
-  Write-Host '[提示] 未获取到 GitHub 凭据，无法自动等待构建结果，请打开上面的 Actions 页面查看' -ForegroundColor Yellow
-  exit 0
-}
 
-$headers = @{
-  Authorization          = "Bearer $token"
-  Accept                 = 'application/vnd.github+json'
-  'X-GitHub-Api-Version' = '2022-11-28'
-  'User-Agent'           = 'wyzf-publish'
-}
-$sha = (& git rev-parse $tag).Trim()
-
-# ---------- 5. 等待 Actions 构建完成 ----------
-Info '等待 GitHub Actions 构建 ...'
-$run = $null
-for ($i = 0; $i -lt 60; $i++) {
+# ---------- 5. 等待 Actions 构建并发布 Release ----------
+Info '等待 GitHub Actions 构建并发布 Release（Ctrl+C 可中断，云端构建不受影响）...'
+$published = $false
+$deadline = (Get-Date).AddMinutes(30)
+while ((Get-Date) -lt $deadline) {
   try {
-    $runs = Invoke-RestMethod -Uri "https://api.github.com/repos/$owner/$repo/actions/runs?event=push&head_sha=$sha" -Headers $headers
-    $candidate = $runs.workflow_runs | Where-Object { $_.path -like '*release.yml*' } | Select-Object -First 1
-    if ($candidate) { $run = $candidate; break }
+    $resp = Invoke-WebRequest -Uri $releaseUrl -Method Head -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 15
+    if ($resp.StatusCode -eq 200) { $published = $true; break }
   } catch { }
-  Start-Sleep -Seconds 5
+  Start-Sleep -Seconds 15
 }
-if (-not $run) {
-  Write-Host '[提示] 未找到对应的 Actions 运行记录，请打开 Actions 页面查看' -ForegroundColor Yellow
-  exit 0
+if (-not $published) {
+  Write-Host "[提示] 30 分钟内未检测到 Release 发布，请打开 $actionsUrl 查看构建是否失败" -ForegroundColor Yellow
+  exit 1
 }
-Info "构建地址: $($run.html_url)"
-
-$lastStatus = ''
-while ($run.status -ne 'completed') {
-  Start-Sleep -Seconds 10
-  $run = Invoke-RestMethod -Uri $run.url -Headers $headers
-  $now = "$($run.status)/$($run.conclusion)"
-  if ($now -ne $lastStatus) {
-    $lastStatus = $now
-    Info "构建状态: $($run.status) $(if ($run.conclusion) { $run.conclusion })"
-  }
-}
-if ($run.conclusion -ne 'success') {
-  Fail "构建未成功（$($run.conclusion)），详情见 $($run.html_url)"
-}
-Info '构建与签名完成'
+Info '构建、签名与发布完成'
 Info "发布页面: $releaseUrl"
 
 # ---------- 6. 可选：下载发布产物 ----------
 if ($Download) {
   $outDir = Join-Path $PSScriptRoot (Join-Path 'release' $tag)
   New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+  $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'wyzf-publish' }
   $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$owner/$repo/releases/tags/$tag" -Headers $headers
   foreach ($asset in $release.assets) {
     $dest = Join-Path $outDir $asset.name
     Info "下载 $($asset.name) ..."
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dest -Headers @{ Authorization = "Bearer $token" }
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dest -UseBasicParsing
   }
   Info "产物已下载到 $outDir"
 }
