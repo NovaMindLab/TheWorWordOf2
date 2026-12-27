@@ -142,21 +142,21 @@ try {
   Check 'T2c-claim-form-shown' ($t2a.shown -eq $true -and $t2a.title -like '*首次建立*' -and $t2a.skip -eq $true -and $null -eq $t2a.acct)
   SaveShot 'war-b3-02-claim.png'
   # 暗号错误 → 不能成为管理员
-  Fill-Real '侯子桓' '13800011111' '1990-01-01' '123456'
+  Fill-Real '侯子恒' '13800011111' '1990-01-01' '123456'
   Start-Sleep -Milliseconds 450
   $t2b = Eval '(function(){ return { err: document.getElementById("realError").textContent, still: !document.getElementById("realForm").classList.contains("hidden"), acct: window.Wallet.state.adminAccount }; })()'
   Show 'T2d-wrong-secret' $t2b
   Check 'T2d-wrong-secret-rejected' ($t2b.still -eq $true -and $null -eq $t2b.acct -and $t2b.err -like '*暗号*')
   # 暗号正确 → 建立首份档案（基准）
   Eval 'window.__t0 = Date.now(); true' | Out-Null
-  Fill-Real '侯子桓' '13800011111' '1990-01-01' '917813'
+  Fill-Real '侯子恒' '13800011111' '1990-01-01' '917813'
   $t2eOk = Wait-Expr '(document.getElementById("bootScreen").classList.contains("hidden") === true && document.getElementById("lobbyScreen").classList.contains("hidden") === false)' 40
   $firstMs = Eval '(Date.now() - window.__t0)'
   Show 'T2e-first-boot-ms' $firstMs
   Check 'T2e-first-boot-long' ($t2eOk -eq $true -and $firstMs -ge 6500)
   $t2f = Eval '(function(){ var s=window.Wallet.state; var a=window.Wallet.current(); return { acct:s.adminAccount, real:s.adminReal?s.adminReal.name:"", phone:s.adminReal?s.adminReal.phone:"", admin:window.Wallet.isAdmin(a), role:window.Wallet.roleOf(a), time:document.getElementById("lgTime").textContent, dia:document.getElementById("lgDiamond").textContent, title:document.getElementById("lgTitle").textContent }; })()'
   Show 'T2f-admin-established' $t2f
-  Check 'T2f-admin-established' ($t2f.acct -eq 'admin01' -and $t2f.real -eq '侯子桓' -and $t2f.phone -eq '13800011111' -and $t2f.admin -eq $true -and $t2f.role -eq 'super' -and $t2f.time -like '*∞*' -and $t2f.dia -eq '∞')
+  Check 'T2f-admin-established' ($t2f.acct -eq 'admin01' -and $t2f.real -eq '侯子恒' -and $t2f.phone -eq '13800011111' -and $t2f.admin -eq $true -and $t2f.role -eq 'super' -and $t2f.time -like '*∞*' -and $t2f.dia -eq '∞')
   SaveShot 'war-b3-03-admin-lobby.png'
 
   # ---------- T3 跨设备：换一台“电脑”（设备指纹变化）管理员权限依旧 ----------
@@ -196,7 +196,7 @@ try {
   # ---------- T6 信息正确 → 重新进入大厅 ----------
   Login-As 'admin01' 'war2026hl' '13800011111' | Out-Null
   Start-Sleep -Milliseconds 500
-  Fill-Real '侯子桓' '13800011111' '1990-01-01' '917813'
+  Fill-Real '侯子恒' '13800011111' '1990-01-01' '917813'
   $t6Ok = Wait-Expr '(document.getElementById("lobbyScreen").classList.contains("hidden") === false)' 30
   $t6 = Eval '(function(){ var a=window.Wallet.current(); return { admin:window.Wallet.isAdmin(a), gate:window.Wallet.realGateMode(a) }; })()'
   Check 'T6-verify-pass' ($t6Ok -eq $true -and $t6.admin -eq $true -and $t6.gate -eq '')
@@ -260,7 +260,7 @@ try {
   Logout-Page
   Login-As 'admin01' 'war2026hl' '13800011111' | Out-Null
   Start-Sleep -Milliseconds 500
-  Fill-Real '侯子桓' '13800011111' '1990-01-01' '917813'
+  Fill-Real '侯子恒' '13800011111' '1990-01-01' '917813'
   Wait-Expr '(document.getElementById("lobbyScreen").classList.contains("hidden") === false)' 30 | Out-Null
   Open-AdminConsole
   Eval 'document.querySelector("[data-adm=funds]").click(); true' | Out-Null
@@ -576,7 +576,7 @@ try {
   Eval '(function(){ var p=document.getElementById("civilPanel"); if(p) p.classList.add("hidden"); return true; })()' | Out-Null
 
   # ---------- T16 社区只允许真人：无机器人、无“测试”标签 ----------
-  Eval '(function(){ var s=window.Wallet.state; s.chatWorld.push({id:"Mt1",account:"admin01",name:"侯子桓",avatar:0,frame:"",title:"",text:"大家好，我是管理员",at:Date.now()}); window.Wallet.save(); return true; })()' | Out-Null
+  Eval '(function(){ var s=window.Wallet.state; s.chatWorld.push({id:"Mt1",account:"admin01",name:"侯子恒",avatar:0,frame:"",title:"",text:"大家好，我是管理员",at:Date.now()}); window.Wallet.save(); return true; })()' | Out-Null
   Eval 'document.getElementById("railCommunity").click(); true' | Out-Null
   Start-Sleep -Milliseconds 800
   $t16 = Eval '(function(){ var s=window.Wallet.state; var bots=s.chatWorld.filter(function(m){return /^npc/.test(String(m.account||""));}); var rows=document.querySelectorAll("#lobbyPanel .cm-msg").length; var testBadge=document.querySelectorAll("#lobbyPanel .cm-test:not(.official)").length; var sendBox=!!document.getElementById("cmInput"); return { bots:bots.length, rows:rows, testBadge:testBadge, sendBox:sendBox }; })()'
