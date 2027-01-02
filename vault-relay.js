@@ -14,7 +14,7 @@ const CORE_DIR = path.join(process.env.LOCALAPPDATA || os.homedir(), 'WYZF');
 const CORE_FILE = path.join(CORE_DIR, 'core.dat');
 const KEY_SALT = 'WYZF-CORE-v1-9f3a7c';
 const ADMIN_CODE_HASH = '23f46aae9aab82e5395a94de24a1eb97af7053a0622baad23ceb783eec1b6ade';
-const PROTECTED_FILES = ['game.js', 'lobby.js', 'account.js', 'data.js', 'index.html', 'styles.css', 'vault-scan.html', 'core-bridge.js', 'vault-relay.js', 'qrcode.js', 'editor.html', 'editor-server.js', '启动万域争锋.bat', '卸载万域争锋.bat'];
+const PROTECTED_FILES = ['game.js', 'lobby.js', 'account.js', 'data.js', 'index.html', 'styles.css', 'vault-scan.html', 'core-bridge.js', 'vault-relay.js', 'qrcode.js', 'editor.html', 'editor-server.js', '启动万域争锋.bat', '卸载万域争锋.bat', 'lang.js', 'lang-dict-1.js', 'lang-dict-2.js', 'lang-dict-3.js', 'lang-dict-4.js', 'lang-dict-5.js', 'lang-dict-6.js', 'lang-dict-7.js', 'lang-dict-8.js', 'lang-dict-9.js', 'lang-dict-10.js', 'lang-dict-11.js', 'lang-dict-12.js', 'lang-dict-13.js', 'lang-dict-14.js', 'lang-dict-15.js', 'lang-dict-16.js', 'audio.js'];
 // 服务端权威商品目录：客户端只能传 sku，价格 / 类型 / 发货内容一律由核心服务决定
 const SKU_CATALOG = {
   d6: { price: 6, kind: 'diamond', title: '30 钻', payload: { n: 30 } },

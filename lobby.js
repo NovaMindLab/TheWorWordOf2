@@ -1274,6 +1274,15 @@
         <div class="log-row"><div><strong>安全防护</strong><small>实名防线 / 资金校验 / 设备风控 / 审计日志 全部启用</small></div></div>
       </div>
       <div class="set-group">
+        <h4>音效与音乐</h4>
+        <div class="log-row"><div><strong>音效</strong></div><button class="action-btn" id="setSfx" type="button">${window.WYZF_AUDIO && window.WYZF_AUDIO.isSfxOn() ? '开启' : '关闭'}</button></div>
+        <div class="log-row"><div><strong>背景音乐</strong></div><button class="action-btn" id="setMusic" type="button">${window.WYZF_AUDIO && window.WYZF_AUDIO.isMusicOn() ? '开启' : '关闭'}</button></div>
+      </div>
+      <div class="set-group">
+        <h4>界面语言</h4>
+        <div class="log-row"><div><strong>${esc((window.WYZF_LANG && window.WYZF_LANG.t('260 个国家与地区')) || '260 个国家与地区')}</strong><small>${esc((window.WYZF_LANG && window.WYZF_LANG.t('点击国旗选择语言，游戏内文字将切换为该国家语言')) || '点击国旗选择语言，游戏内文字将切换为该国家语言')}</small></div><button class="action-btn" id="setLang" type="button">${esc((window.WYZF_LANG && window.WYZF_LANG.t('选择语言')) || '选择语言')}</button></div>
+      </div>
+      <div class="set-group">
         <h4>修改密码</h4>
         <div class="form-field">新密码<input id="setPwd" type="password" placeholder="8 位以上，含字母和数字" maxlength="32"></div>
         <div class="form-field">确认新密码<input id="setPwd2" type="password" maxlength="32"></div>
@@ -1300,6 +1309,12 @@
     };
     const adminBtn = $('setAdmin');
     if (adminBtn) adminBtn.onclick = openAdminGate;
+    const langBtn = $('setLang');
+    if (langBtn) langBtn.onclick = () => { if (window.WYZF_LANG) window.WYZF_LANG.open(); };
+    const sfxBtn = $('setSfx');
+    if (sfxBtn) sfxBtn.onclick = () => { const on = window.WYZF_AUDIO ? window.WYZF_AUDIO.toggleSfx() : false; sfxBtn.textContent = on ? '开启' : '关闭'; };
+    const musicBtn = $('setMusic');
+    if (musicBtn) musicBtn.onclick = () => { const on = window.WYZF_AUDIO ? window.WYZF_AUDIO.toggleMusic() : false; musicBtn.textContent = on ? '开启' : '关闭'; };
     $('setAppeal').onclick = openAppeal;
     $('setLogout').onclick = () => { closePage(); window.LobbyAuth.logout('manual'); };
   }

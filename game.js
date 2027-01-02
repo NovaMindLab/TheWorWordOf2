@@ -1866,6 +1866,7 @@
       if (ok) {
         toast(`已批量部署 ${format(ok)} 支 ${item.name}（共花费 ${format(stats0.cost * ok)} 金币）`, 'success');
         game.effects.push({ type: 'deploy', x, y, age: 0, duration: 1.1, color: player.color });
+        if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('deploy');
         updateGameUI(true);
       }
       return true;
@@ -1874,6 +1875,7 @@
     if (unit) {
       toast(`${unit.name} 已完成部署（右键可取消继续部署）`, 'success');
       game.effects.push({ type: 'deploy', x, y, age: 0, duration: 1.1, color: player.color });
+      if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('deploy');
       updateGameUI(true);
     }
     return true;
@@ -1941,6 +1943,7 @@
     }
     game.structures.push(structure);
     game.effects.push({ type: 'deploy', x, y, age: 0, duration: 1.2, color: player.color });
+    if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('deploy');
     toast(`${item.name}建设完成`, 'success');
     if (item.id === 'rail') toast('铁路已通车，火车将往返首都运送油料并补给沿线部队');
     if (isMissilePad) toast('露天发射台已部署飞毛腿-B：点击发射台可更换导弹，露天导弹被击中会殉爆并连锁', 'success');
@@ -1988,6 +1991,7 @@
     launch.missileId = missile.id;
     game.projectiles.push({ id: `missile-${game.effectSerial++}`, nationId: player.id, name: missile.name, missileId: missile.id, fx: missile.fx, x: launch.x, y: launch.y, sx: launch.x, sy: launch.y, tx: x, ty: y, age: 0, duration: clamp(dist(launch, { x, y }) / (missile.speed || 850), .8, 6), attack: missile.attack, radius: 120 + missile.chainRadius * .55, chainRadius: missile.chainRadius, chainDepth: 0 });
     game.effects.push({ type: 'deploy', x: launch.x, y: launch.y, age: 0, duration: 1.4, color: '#e8c07a' });
+    if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('launch');
     toast(`${missile.name}已点火升空（弹舱剩余 ${loadedList.length}）`, 'success');
     updateGameUI(true);
   }
@@ -2159,6 +2163,7 @@
     game.effects.push({ type: 'shockwave', x, y, age: 0, duration: 1.4, color: '#e3c690', radius: radius * 1.5 });
     // 各型导弹爆炸效果不同：火球/碎片/烟柱/蘑菇云/核闪
     const fx = missile.fx || 'fireball';
+    if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx(fx === 'nuclear' ? 'nuke' : 'explosion', { big: depth === 0 && (fx === 'mushroom' || fx === 'nuclear' || radius > 160) });
     if (depth === 0) {
       if (fx === 'mushroom' || fx === 'nuclear') {
         game.effects.push({ type: 'mushroom', x, y, age: 0, duration: fx === 'nuclear' ? 4.4 : 3.4, radius: radius * 1.35, nuclear: fx === 'nuclear' });
@@ -4017,6 +4022,7 @@
       const outcome = detectBattleOutcome();
       if (outcome) {
         game.__ended = true;
+        if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx(outcome === 'win' ? 'victory' : outcome === 'lose' ? 'defeat' : 'draw');
         if (window.Lobby) window.Lobby.onBattleEnd(outcome, battleStats());
       }
     }
@@ -4396,6 +4402,7 @@
             const by = attacker.y + 26 + b * 18 + (game.rng() - .5) * 26;
             game.effects.push({ type: 'explosion', x: bx, y: by, age: 0, duration: .8, delay: b * .15, color: '#e8a44f', radius: 30 + game.rng() * 14 });
           }
+          if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('explosion');
           attacker.cooldown = 1.4;
           continue;
         }
@@ -4441,6 +4448,7 @@
       attacker.cooldown = .85 + game.rng() * .55;
       if (attacker.ammo !== null) attacker.ammo = Math.max(0, attacker.ammo - 4);
       game.effects.push({ type: 'tracer', x: attacker.x, y: attacker.y, tx: target.x, ty: target.y, age: 0, duration: .22, color: getNation(attacker.nationId).color });
+      if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('gunfire');
       if (game.rng() < .22) game.effects.push({ type: 'explosion', x: target.x, y: target.y, age: 0, duration: .65, color: '#bd744b', radius: 18 });
       if (target.manpower <= 0) {
         game.effects.push({ type: 'explosion', x: target.x, y: target.y, age: 0, duration: 1.2, color: '#d08552', radius: 48 });
@@ -4457,6 +4465,7 @@
       damageStructure(targetStructure, attacker.attack * .5 * fatigue * (1 + (attacker.combatBonus || 0)) * (.8 + game.rng() * .4), attacker.nationId, 0);
       attacker.cooldown = 1.1 + game.rng() * .5;
       game.effects.push({ type: 'tracer', x: attacker.x, y: attacker.y, tx: targetStructure.x, ty: targetStructure.y, age: 0, duration: .22, color: getNation(attacker.nationId).color });
+      if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('gunfire');
     }
     processChainQueue();
     for (const capital of game.structures.filter((s) => s.type === 'capital')) {
@@ -4680,6 +4689,7 @@
           if (nation.gold >= missile.cost && dist(launch, target) < missile.range) {
             nation.gold -= missile.cost;
             game.projectiles.push({ id: `missile-${game.effectSerial++}`, nationId: nation.id, name: missile.name, missileId: missile.id, fx: missile.fx, x: launch.x, y: launch.y, sx: launch.x, sy: launch.y, tx: target.x, ty: target.y, age: 0, duration: clamp(dist(launch, target) / (missile.speed || 850), 1.2, 6), attack: missile.attack * config.ai, radius: 120 + missile.chainRadius * .55, chainRadius: missile.chainRadius, chainDepth: 0 });
+            if (window.WYZF_AUDIO) window.WYZF_AUDIO.sfx('launch');
             if (target.nationId === player.id) toast(`预警：${nation.country.name}向我方${target.label}发射了${missile.name}！`, 'error');
           }
         }
@@ -7842,6 +7852,7 @@
     startGame: () => startGame(),
     showSaves: () => showSaveGames(),
     returnToMenu: () => returnToMenu(),
+    rerenderMenu: () => { renderCountries(); renderSelectedNation(); renderModes(); renderMaps(); },
     pause: (v = true) => { if (game) { game.paused = v; updateGameUI(); } },
     resume: () => { if (game) { game.paused = false; game.lastFrame = performance.now(); updateGameUI(); } },
     isPaused: () => !!game && game.paused,

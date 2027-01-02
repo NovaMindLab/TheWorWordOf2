@@ -892,6 +892,8 @@
     $('pwdForm').classList.add('hidden');
     $('avatarForm').classList.add('hidden');
     $('realForm').classList.add('hidden');
+    $('adminForm').classList.add('hidden');
+    $('adminEntry').classList.add('hidden'); // 隐藏入口每次回到登录页都要重新按暗号才出现
     $('loginError').classList.add('hidden');
     $('regError').classList.add('hidden');
   }
@@ -903,6 +905,8 @@
     $('pwdForm').classList.add('hidden');
     $('avatarForm').classList.add('hidden');
     $('realForm').classList.add('hidden');
+    $('adminForm').classList.add('hidden');
+    $('adminEntry').classList.add('hidden');
   }
   function showPwdForm() {
     hideAuthForms();
@@ -940,6 +944,11 @@
     el.textContent = msg;
     el.classList.remove('hidden');
   }
+  function showAdminError(msg) {
+    const el = $('admError');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
   function showCodeHint(id, msg, ok) {
     const el = $(id);
     el.textContent = msg;
@@ -956,7 +965,7 @@
 
   async function sendCode(phone, hintId) {
     if (!validatePhone(phone)) { showCodeHint(hintId, '请输入正确的 11 位手机号（1 开头）'); return false; }
-    const btn = $(hintId === 'loginCodeHint' ? 'loginSendCode' : 'regSendCode');
+    const btn = $(hintId === 'loginCodeHint' ? 'loginSendCode' : hintId === 'admCodeHint' ? 'admSendCode' : 'regSendCode');
     btn.disabled = true;
     btn.textContent = '发送中…';
     const res = await window.SMSAPI.sendCode(phone);
@@ -1013,37 +1022,32 @@
     $('newPwd').addEventListener('input', updatePwdRules);
 
     // ---- 登录：自定义账号 + 密码 + 手机验证码（记住设备 30 天可免验证码） ----
-    $('loginForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const account = $('loginAccount').value.trim();
-      const pwd = $('loginPwd').value;
-      const phone = $('loginPhone').value.trim();
-      const code = $('loginCode').value.trim();
-      const remember = $('loginRemember').checked;
-      $('loginError').classList.add('hidden');
-      if (!account) return showLoginError('请输入自定义账号');
+    // 普通登录与隐藏的管理员登录共用这套校验；adminOnly=true 时只允许管理员账号从此入口登录
+    function attemptLogin(account, pwd, phone, code, remember, err, adminOnly) {
+      if (!account) return err(adminOnly ? '请输入管理员账号' : '请输入自定义账号');
       const acct = state.accounts[account];
-      if (!acct) { logLogin(account, '账号不存在'); return showLoginError('自定义账号不存在，请先注册'); }
-      if (acct.banned) { logLogin(account, '账号被封禁'); return showLoginError('该账号已被封禁，如有异议请提交申诉'); }
-      if (acct.locked) { logLogin(account, '账号已锁定'); return showLoginError('密码错误次数过多，账号已锁定，请联系超级管理员重置'); }
+      if (!acct) { logLogin(account, '账号不存在'); return err('自定义账号不存在，请先注册'); }
+      if (adminOnly && !isAdmin(acct)) { logLogin(account, '非管理员账号尝试从管理员入口登录'); return err('该账号不是管理员账号，无法从此入口登录'); }
+      if (acct.banned) { logLogin(account, '账号被封禁'); return err('该账号已被封禁，如有异议请提交申诉'); }
+      if (acct.locked) { logLogin(account, '账号已锁定'); return err('密码错误次数过多，账号已锁定，请联系超级管理员重置'); }
       // 密码校验（首次登录的待改密账号跳过）
       if (!acct.mustChange) {
-        if (!pwd) return showLoginError('请输入密码');
+        if (!pwd) return err('请输入密码');
         if (acct.pwd !== pwd) {
           acct.fails = (acct.fails || 0) + 1;
           if (acct.fails >= 5) acct.locked = true;
           save();
           logLogin(account, `密码错误（第 ${acct.fails} 次）`);
-          return showLoginError(acct.locked ? '密码错误 5 次，账号已锁定，请联系超级管理员重置' : `密码错误，还可尝试 ${5 - acct.fails} 次`);
+          return err(acct.locked ? '密码错误 5 次，账号已锁定，请联系超级管理员重置' : `密码错误，还可尝试 ${5 - acct.fails} 次`);
         }
       }
       // 手机验证码校验：记住设备 30 天或高风险网络下强制走全流程
       const remembered = acct.remember && acct.remember.device === deviceFingerprint() && acct.remember.until > Date.now();
       if (!remembered || isRiskyNetwork()) {
-        if (!validatePhone(phone)) return showLoginError('请输入已绑定的 11 位手机号');
+        if (!validatePhone(phone)) return err('请输入已绑定的 11 位手机号');
         const v = window.SMSAPI.verify(phone, code);
-        if (!v.ok) { logLogin(account, `验证码错误：${v.msg}`); return showLoginError(v.msg); }
-        if (acct.phone && acct.phone !== phone) { logLogin(account, '手机号不匹配'); return showLoginError('手机号与该自定义账号不绑定'); }
+        if (!v.ok) { logLogin(account, `验证码错误：${v.msg}`); return err(v.msg); }
+        if (acct.phone && acct.phone !== phone) { logLogin(account, '手机号不匹配'); return err('手机号与该自定义账号不绑定'); }
         if (!acct.phone) { acct.phone = phone; } // 旧版本账号首次登录补绑手机号
       }
       acct.fails = 0;
@@ -1052,6 +1056,11 @@
       beginSession(acct);
       if (acct.mustChange) { logLogin(account, '成功（待设置密码）'); return showPwdForm(); }
       enterAfterAuth(acct);
+    }
+    $('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      $('loginError').classList.add('hidden');
+      attemptLogin($('loginAccount').value.trim(), $('loginPwd').value, $('loginPhone').value.trim(), $('loginCode').value.trim(), $('loginRemember').checked, showLoginError, false);
     });
 
     // ---- 注册：自定义账号 + 手机号 + 手机验证码 → 强制设置密码 → 选头像 ----
@@ -1127,6 +1136,34 @@
       save();
       proceedToBoot(acct, '');
     };
+
+    // ---- 隐藏的管理员登录入口：登录页依次按下 qaz000[];',./WSX 才出现 ----
+    const ADMIN_SEQ = "qaz000[];',./WSX";
+    let adminSeqBuf = '';
+    document.addEventListener('keydown', (e) => {
+      if ($('loginScreen').classList.contains('hidden')) { adminSeqBuf = ''; return; }
+      if (!e.key || e.key.length !== 1) return;
+      adminSeqBuf += e.key;
+      if (adminSeqBuf.endsWith(ADMIN_SEQ)) {
+        adminSeqBuf = '';
+        $('adminEntry').classList.remove('hidden');
+      } else if (!ADMIN_SEQ.startsWith(adminSeqBuf)) {
+        adminSeqBuf = e.key === ADMIN_SEQ[0] ? e.key : '';
+      }
+    });
+    $('adminEntry').addEventListener('click', () => {
+      hideAuthForms();
+      $('admError').classList.add('hidden');
+      $('admCodeHint').classList.add('hidden');
+      $('adminForm').classList.remove('hidden');
+    });
+    $('admBack').addEventListener('click', () => showAuthTab('login'));
+    $('admSendCode').addEventListener('click', () => sendCode($('admPhone').value.trim(), 'admCodeHint'));
+    $('adminForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      $('admError').classList.add('hidden');
+      attemptLogin($('admAccount').value.trim(), $('admPwd').value, $('admPhone').value.trim(), $('admCode').value.trim(), $('admRemember').checked, showAdminError, true);
+    });
   }
 
   // 15 分钟无操作自动登出
